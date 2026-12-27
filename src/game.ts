@@ -7,6 +7,7 @@ import { Pace } from './core/pace'
 import { loadSave, record, type Save, writeSave } from './core/save'
 import { Pipeline, QUALITY } from './render/pipeline'
 import { Spray } from './render/spray'
+import { groundShaders } from './render/surfaces'
 import { Trails } from './render/trails'
 import { U } from './render/uniforms'
 import { CAR_IDS, type CarId, DT } from './sim/car'
@@ -20,7 +21,7 @@ import { LOOKS } from './world/looks'
 import { Nature } from './world/nature'
 import { Props } from './world/props'
 import { Sky } from './world/sky'
-import { Terrain } from './world/terrain'
+import { bakeShader, Terrain } from './world/terrain'
 
 export type Phase = 'loading' | 'menu' | 'grid' | 'race' | 'paused' | 'results'
 interface World {
@@ -77,6 +78,9 @@ export class Game {
     this.spray = new Spray(this.pipe)
     this.scene.matrixWorldAutoUpdate = true
     this.scene.add(this.sky.mesh)
+    for (const p of [...groundShaders(), bakeShader()]) {
+      void p.warm(this.pipe.renderer, this.pipe.spray)
+    }
     this.setQuality(this.save.settings.quality)
     addEventListener('resize', () => this.resize())
     document.addEventListener('visibilitychange', () => {
@@ -148,9 +152,28 @@ export class Game {
     return things
   }
 
-  /** Builds a place from its seed. A newer request cancels an older one. */
+  /**
+   * Builds a place from its seed. One at a time: a newer request waits for the one before it,
+   * and anything that is no longer wanted gives up. True if this is still the wanted place.
+   */
   async loadMap(map: MapId, progress: (n: number) => void = () => {}) {
     const mine = ++this.loadId
+    const before = this.building
+    let done = () => {}
+    this.building = new Promise((r) => {
+      done = r
+    })
+    try {
+      await before
+      if (mine !== this.loadId) return false
+      return await this.build(map, mine, progress)
+    } finally {
+      done()
+    }
+  }
+  private building: Promise<void> = Promise.resolve()
+
+  private async build(map: MapId, mine: number, progress: (n: number) => void) {
     if (this.world?.map === map) return true
     const place = PLACES[map]
     const look = LOOKS[map]
@@ -208,11 +231,12 @@ export class Game {
     this.scene.add(terrain.mesh)
     if (terrain.water) this.scene.add(terrain.water)
     for (const v of this.views.values()) v.setLook(look)
-    this.save.map = map
     this.stage()
-    progress(0.95)
+    progress(0.9)
+    await this.pipe.warm(this.scene, this.casters, this.spray.scene, this.camera)
+    progress(1)
     await nap()
-    return true
+    return mine === this.loadId
   }
 
   private clearProps() {
@@ -226,7 +250,7 @@ export class Game {
   /** Lines the cars up for the chosen route, car and level. */
   stage() {
     const w = this.world
-    if (!w) return
+    if (!w || w.map !== this.save.map) return
     const { route: k, car, level } = this.save
     const route = w.land.routes[k]
     this.clearProps()
