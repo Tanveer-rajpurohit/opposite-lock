@@ -64,7 +64,7 @@ They differ in look and in feel.
       with keyboard, gamepad and touch. Same result at 30 and 144 fps.
       Check: unit `car.test.ts`, plus a driven browser check.
 - [ ] **G3 Four cars.** Detailed models with turning wheels, brake lights and
-      dirt that builds up. Each measurably different. Check: unit `cars.test.ts`,
+      dirt that builds up. Each measurably different. Check: unit `car.test.ts`,
       screenshots of all four.
 - [ ] **G4 Eight routes.** Every route can be finished, and both routes on a map
       are clearly different. Check: unit `routes.test.ts` (slope, width, no
@@ -93,8 +93,8 @@ They differ in look and in feel.
 
 ## Edge cases
 
-Losing window focus pauses. Falling off, flipping or getting stuck puts you back
-on the road. Rivals that get stuck do the same. Blocked storage still lets you
+Losing window focus pauses. Getting lost, sinking or getting stuck puts you back
+on the road. Cars never roll over: that ends the fun without adding any. Rivals that get stuck do the same. Blocked storage still lets you
 play. A lost graphics context offers a reload.
 
 ## Technology
