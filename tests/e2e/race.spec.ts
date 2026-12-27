@@ -24,6 +24,18 @@ test('G6: countdown, race, finish, time card, saved best', async ({ page }) => {
   await expect(page.locator('#routes')).toContainText('Best')
 })
 
+test('G6: a finish counts even if you leave at once', async ({ page }) => {
+  await open(page, { level: 'Easy' })
+  await race(page)
+  await jump(page, 12, 40)
+  await expect(page.locator('#note')).toHaveText('Finish')
+  await page.keyboard.press('Escape')
+  await page.locator('#quit').click()
+  expect(
+    await page.evaluate(() => window.game.save.best['whitepine/valley']?.time),
+  ).toBeGreaterThan(0)
+})
+
 test('G6: wrong way warning and back to the road', async ({ page }) => {
   await open(page)
   await race(page)

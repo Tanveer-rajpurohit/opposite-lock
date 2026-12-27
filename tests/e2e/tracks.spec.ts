@@ -38,7 +38,44 @@ test('G8: all four cars leave marks that stay, and get dirty', async ({ page }) 
   })
   expect(seen.first).toBeGreaterThan(seen.wheels * 5)
   expect(seen.now).toBeGreaterThan(0)
+  // Marks outlive a change of picture quality.
+  const kept = await page.evaluate(() => {
+    const g = window.game as unknown as { trails: { count: number }; setQuality(q: string): void }
+    const before = g.trails.count
+    g.setQuality('Medium')
+    const after = g.trails.count
+    g.setQuality('Low')
+    return after >= before
+  })
+  expect(kept).toBe(true)
   expect(seen.later).toBeGreaterThan(0)
+  // Each car on its own: marks from every wheel, near or far, and spray in the air.
+  const each = await page.evaluate(async () => {
+    const g = window.game as unknown as {
+      trails: { press: (id: number, ...r: number[]) => void }
+      spray: { add: (...a: unknown[]) => void }
+      race: NonNullable<typeof window.game.race>
+    }
+    const seen = new Set<number>()
+    let puffs = 0
+    const press = g.trails.press.bind(g.trails)
+    g.trails.press = (id, ...r) => {
+      seen.add(id)
+      press(id, ...r)
+    }
+    const add = g.spray.add.bind(g.spray)
+    g.spray.add = (...a) => {
+      puffs++
+      add(...a)
+    }
+    // One rival far ahead, out of sight
+    const { race } = g
+    race.entries[0].car.place(race.land, race.route, race.player.car.spot.s + 700, 0, 20)
+    await new Promise((r) => setTimeout(r, 1200))
+    return { wheels: seen.size, puffs }
+  })
+  expect(each.wheels).toBe(16)
+  expect(each.puffs).toBeGreaterThan(10)
   const dirt = await page.evaluate(() => {
     const v = (window.game as unknown as { views: Map<string, { dirt: number }> }).views
     return [...v.values()].map((c) => c.dirt)
