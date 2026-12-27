@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Opposite Lock</title>
+    <meta name="description" content="A rally game in your browser. Four places, eight roads, three rivals." />
+    <meta name="theme-color" content="#15171b" />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="preload" href="./fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <canvas id="view" aria-hidden="true"></canvas>
+
+    <div id="hud" hidden>
+      <div class="readout">
+        <span id="place">P4</span>
+        <span id="revs" aria-hidden="true"></span>
+        <span class="speed"><span id="speed">0</span> <small id="unit">mph</small></span>
+      </div>
+      <p id="note" role="status"></p>
+      <svg id="trace" aria-hidden="true"></svg>
+      <div class="clock"><span id="clock">0:00.00</span><small id="best"></small></div>
+    </div>
+    <p id="count" aria-live="assertive"></p>
+
+    <div id="touch" hidden>
+      <button type="button" id="t-pause" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+      </button>
+      <p id="t-hint">Drag here to steer</p>
+      <button type="button" data-hold="stop">Brake</button>
+      <button type="button" data-hold="hand">Slide</button>
+    </div>
+
+    <main id="menu" class="page" hidden>
+      <h1>Opposite Lock</h1>
+      <form id="pick">
+        <fieldset id="maps">
+          <legend>Place</legend>
+        </fieldset>
+        <fieldset id="routes">
+          <legend>Road</legend>
+        </fieldset>
+        <fieldset id="cars">
+          <legend>Your car</legend>
+          <div class="plates"></div>
+          <p id="car-line"></p>
+        </fieldset>
+        <fieldset id="levels">
+          <legend>The other three cars race you</legend>
+          <div class="row"></div>
+        </fieldset>
+        <div class="go">
+          <button type="submit" id="start" class="main" disabled>Start race</button>
+          <button type="button" class="plain" data-settings>Settings</button>
+        </div>
+      </form>
+    </main>
+
+    <section id="paused" class="page small" aria-labelledby="paused-title" hidden>
+      <h2 id="paused-title">Paused</h2>
+      <div class="stack">
+        <button type="button" id="resume" class="main">Carry on</button>
+        <button type="button" id="again" class="plain">Start again</button>
+        <button type="button" class="plain" data-settings>Settings</button>
+        <button type="button" id="quit" class="plain">Leave race</button>
+      </div>
+      <dl class="keys">
+        <div><dt>Drive</dt><dd>W S or up and down</dd></div>
+        <div><dt>Steer</dt><dd>A D or left and right</dd></div>
+        <div><dt>Slide</dt><dd>Space</dd></div>
+        <div><dt>Camera</dt><dd>C</dd></div>
+        <div><dt>Back to the road</dt><dd>R</dd></div>
+      </dl>
+    </section>
+
+    <section id="results" class="page small" aria-labelledby="results-title" hidden>
+      <h2 id="results-title"></h2>
+      <p id="results-line"></p>
+      <table>
+        <thead>
+          <tr><th scope="col">Place</th><th scope="col">Car</th><th scope="col">Time</th></tr>
+        </thead>
+        <tbody id="card"></tbody>
+      </table>
+      <div class="stack">
+        <button type="button" id="rematch" class="main">Race again</button>
+        <button type="button" id="next" class="plain"></button>
+        <button type="button" id="home" class="plain">Change car or place</button>
+      </div>
+    </section>
+
+    <dialog id="settings" aria-labelledby="settings-title">
+      <form method="dialog">
+        <h2 id="settings-title">Settings</h2>
+        <label class="line"><span>Sound</span><input type="range" id="volume" min="0" max="1" step="0.05" /></label>
+        <label class="line"><span>Mute</span><input type="checkbox" id="muted" /></label>
+        <label class="line"><span>Camera shake</span><input type="checkbox" id="shake" /></label>
+        <fieldset id="units"><legend>Speed in</legend><div class="row"></div></fieldset>
+        <fieldset id="quality"><legend>Picture</legend><div class="row"></div></fieldset>
+        <p id="quality-line"></p>
+        <button type="submit" class="main">Done</button>
+      </form>
+    </dialog>
+
+    <div id="loading" role="status">
+      <p>Opposite Lock</p>
+      <div class="track"><i id="loading-bar"></i></div>
+      <span id="loading-text">Building the road</span>
+    </div>
+
+    <section id="broken" class="page small" hidden>
+      <h2 id="broken-title"></h2>
+      <p id="broken-text"></p>
+      <button type="button" id="reload" class="main">Reload</button>
+    </section>
+    <noscript>Opposite Lock needs JavaScript to run.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
