@@ -63,11 +63,11 @@ export const LOOKS: Record<MapId, Look> = {
     name: 'Whitepine',
     line: 'Gold winter morning, packed snow.',
     sun: { turn: -24, up: 15, colour: [6.6, 4.85, 3.25] },
-    zenith: [0.26, 0.42, 0.78],
-    horizon: [0.78, 0.78, 0.84],
+    zenith: [0.3, 0.47, 0.82],
+    horizon: [0.92, 0.88, 0.9],
     glow: [1.7, 1.0, 0.48],
     bounce: [0.52, 0.5, 0.52],
-    clouds: [0.46, 1, 0.5, 1.05],
+    clouds: [0.4, 1, 0.6, 1.5],
     stars: 0,
     haze: {
       sun: [1.2, 0.92, 0.68],
@@ -77,7 +77,7 @@ export const LOOKS: Record<MapId, Look> = {
       shafts: 1,
     },
     grade: {
-      exposure: 0.68,
+      exposure: 0.8,
       contrast: 1.2,
       saturation: 1.06,
       shadows: [0.97, 1, 1.06],
@@ -102,7 +102,7 @@ export const LOOKS: Record<MapId, Look> = {
     weather: 'snow',
     spray: [0.93, 0.95, 1],
     thick: 1,
-    dirt: { colour: [0.86, 0.88, 0.92], rate: 1, snow: 1 },
+    dirt: { colour: [0.86, 0.88, 0.92], rate: 1.8, snow: 1 },
     tree: {
       kind: 'pine',
       leaf: [
