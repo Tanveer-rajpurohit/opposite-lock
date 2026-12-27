@@ -10,12 +10,12 @@ import { Spray } from './render/spray'
 import { groundShaders } from './render/surfaces'
 import { Trails } from './render/trails'
 import { U } from './render/uniforms'
-import { CAR_IDS, type CarId, DT } from './sim/car'
+import { CAR_IDS, type Car, type CarId, DT } from './sim/car'
 import { Land } from './sim/land'
 import { MAP_IDS, type MapId, PLACES } from './sim/places'
 import { type Entry, Race } from './sim/race'
 import { RacingLine } from './sim/rival'
-import { Solids, scatter } from './sim/scatter'
+import { Solids, scatter, type Things } from './sim/scatter'
 import { Rig } from './view/camera'
 import { LOOKS } from './world/looks'
 import { Nature } from './world/nature'
@@ -27,10 +27,18 @@ export type Phase = 'loading' | 'menu' | 'grid' | 'race' | 'paused' | 'results'
 interface World {
   map: MapId
   land: Land
+  things: Things
   solids: Solids
   terrain: Terrain
   nature: Nature
   lines: [RacingLine?, RacingLine?]
+}
+/** Where each car's exhaust ends: metres left, up and behind the middle */
+const PIPES: Record<CarId, readonly [number, number, number]> = {
+  hatch: [-0.3, 0.27, 1.98],
+  coupe: [0.36, 0.28, 2.12],
+  mid: [0, 0.3, 1.92],
+  saloon: [-0.42, 0.3, 2.18],
 }
 const nap = () => new Promise<void>((r) => setTimeout(r))
 
@@ -59,11 +67,13 @@ export class Game {
   private trails!: Trails
   private readonly views = new Map<CarId, CarView>()
   private readonly was = new Map<CarId, Pose>()
+  private readonly gears = new Map<CarId, number>()
   private owed = 0
   private last = 0
   private running = true
   private before: Phase = 'menu'
   private resultsIn = 0
+  private recorded = false
   private readonly pace = new Pace()
   private readonly step = new Vector3()
   private readonly seen = new Vector3()
@@ -109,14 +119,16 @@ export class Game {
   private applyQuality(q: (typeof QUALITY)[number]) {
     this.pipe.setQuality(q)
     this.spray.share = q.trees
-    const old = this.trails
-    this.trails = new Trails(q.trail, 150)
-    old?.dispose()
+    // Marks already made are kept, only drawn sharper or coarser.
+    if (this.trails) this.trails.resize(q.trail)
+    else this.trails = new Trails(q.trail, 150)
     if (this.world) {
       this.spray.setLook(LOOKS[this.world.map])
-      this.world.nature.dispose()
+      // The new plants are made before the old ones go, so their shaders are still at hand.
+      const old = this.world.nature
       this.detach(this.world)
       this.dress(this.world)
+      old.dispose()
     }
     this.resize()
     this.pace.reset()
@@ -145,11 +157,15 @@ export class Game {
     this.casters.remove(...w.nature.casters)
   }
   private dress(w: World) {
-    const things = scatter(w.land, w.map)
-    w.nature = new Nature(this.pipe.renderer, w.land, things, LOOKS[w.map], this.pipe.quality.trees)
+    w.nature = new Nature(
+      this.pipe.renderer,
+      w.land,
+      w.things,
+      LOOKS[w.map],
+      this.pipe.quality.trees,
+    )
     this.scene.add(w.nature.group)
     this.casters.add(...w.nature.casters)
-    return things
   }
 
   /**
@@ -221,6 +237,7 @@ export class Game {
     const world: World = {
       map,
       land,
+      things,
       solids: new Solids(land, things, map),
       terrain,
       nature: null as unknown as Nature,
@@ -272,7 +289,7 @@ export class Game {
     this.rig.snap(this.race.player.car)
     this.pipe.cut()
     this.owed = 0
-    this.newBest = false
+    this.newBest = this.recorded = false
     this.resultsIn = 0
     this.store()
   }
@@ -365,18 +382,15 @@ export class Game {
       }
       if (this.phase === 'grid' && race.phase === 'racing') this.setPhase('race')
       if (this.phase === 'race' && race.phase === 'finished') {
-        this.resultsIn += dt
-        if (this.resultsIn >= 1.6) {
-          this.newBest = record(
-            this.save,
-            `${this.save.map}/${race.route.def.id}`,
-            me.time,
-            me.place,
-            me.car.id,
-          )
+        // Kept the moment the line is crossed, whatever the player does next.
+        if (!this.recorded) {
+          this.recorded = true
+          const key = `${this.save.map}/${race.route.def.id}`
+          this.newBest = record(this.save, key, me.time, me.place, me.car.id)
           this.store()
-          this.setPhase('results')
         }
+        this.resultsIn += dt
+        if (this.resultsIn >= 1.6) this.setPhase('results')
       }
     }
     this.draw(dt, moving)
@@ -407,85 +421,110 @@ export class Game {
         this.rig.bump(hard * 0.07)
         this.audio.thud(clamp(hard / 10, 0.1, 1), car.landed > car.knock)
       }
-      if (near < 170) {
-        for (let k = 0; k < 4; k++) {
-          const w = car.wheels[k]
-          const id = n * 4 + k
-          if (w.load < 0.05) {
-            this.trails.lift(id)
-            continue
-          }
-          const [x, z] = car.point(k % 2 ? -0.78 : 0.78, k < 2 ? 1.27 : -1.23)
-          const dig = k > 1 ? wild : car.slide / 12
-          this.trails.press(
-            id,
-            x,
-            z,
-            clamp(0.55 + dig * 0.6, 0, 1),
-            clamp(0.25 + dig, 0, 1),
-            0.11 + clamp(car.slide * 0.012, 0, 0.12),
+      for (let k = 0; k < 4; k++) {
+        const w = car.wheels[k]
+        const id = n * 4 + k
+        if (w.load < 0.05) {
+          this.trails.lift(id)
+          continue
+        }
+        const [x, z] = car.point(k % 2 ? -0.78 : 0.78, k < 2 ? 1.27 : -1.23)
+        const dig = k > 1 ? wild : car.slide / 12
+        this.trails.press(
+          id,
+          x,
+          z,
+          clamp(0.55 + dig * 0.6, 0, 1),
+          clamp(0.25 + dig, 0, 1),
+          0.11 + clamp(car.slide * 0.012, 0, 0.12),
+        )
+        // Marks are kept however far away the car is; spray is only for what can be seen.
+        if (near > 170) continue
+        // How much is thrown up depends on speed, sliding and what lies underneath.
+        const loose = w.onRoad ? 0.45 : 1.25
+        const wetRoad = look.puddles > 0 && w.onRoad ? 0.9 : 1
+        const rate =
+          (k > 1 ? 1 : 0.35) *
+          loose *
+          wetRoad *
+          (car.speed * 0.55 + car.slide * 5 + car.spin * 16) *
+          (near < 60 ? 1 : 0.4)
+        if (Math.random() < rate * dt * 1.15) {
+          const lift = 0.5 + Math.random() * 1.1 + wild * 1.1
+          const side = (Math.random() - 0.5) * 1.5
+          this.step.set(x - s * 0.2, w.ground + 0.1, z - c * 0.2)
+          this.spray.add(
+            this.step,
+            car.vx * 0.34 + c * side + (car.vx * c - car.vz * s) * c * 0.3,
+            lift,
+            car.vz * 0.34 - s * side,
+            0.55 + Math.random() * 0.75 + snowy * 0.35,
+            0.22,
+            1.2 + car.speed * 0.028 + wild * 1.1,
+            false,
           )
-          // How much is thrown up depends on speed, sliding and what lies underneath.
-          const loose = w.onRoad ? 0.45 : 1.25
-          const wetRoad = look.puddles > 0 && w.onRoad ? 0.9 : 1
-          const rate =
-            (k > 1 ? 1 : 0.35) *
-            loose *
-            wetRoad *
-            (car.speed * 0.55 + car.slide * 5 + car.spin * 16) *
-            (near < 60 ? 1 : 0.4)
-          if (Math.random() < rate * dt * 1.15) {
-            const lift = 0.5 + Math.random() * 1.1 + wild * 1.1
-            const side = (Math.random() - 0.5) * 1.5
-            this.step.set(x - s * 0.2, w.ground + 0.1, z - c * 0.2)
-            this.spray.add(
-              this.step,
-              car.vx * 0.34 + c * side + (car.vx * c - car.vz * s) * c * 0.3,
-              lift,
-              car.vz * 0.34 - s * side,
-              0.55 + Math.random() * 0.75 + snowy * 0.35,
-              0.22,
-              1.2 + car.speed * 0.028 + wild * 1.1,
-              false,
-            )
-          }
-          if (wild + (w.onRoad ? 0 : 0.35) > 0.3 && Math.random() < rate * dt * 0.8 && near < 45) {
-            this.step.set(x, w.ground + 0.08, z)
-            const kick = 2 + Math.random() * 3.5
-            this.spray.add(
-              this.step,
-              car.vx * 0.45 - s * kick * car.spin + (Math.random() - 0.5) * 3,
-              1.4 + Math.random() * 2.8,
-              car.vz * 0.45 - c * kick * car.spin + (Math.random() - 0.5) * 3,
-              0.5 + Math.random() * 0.45,
-              0.03 + Math.random() * 0.05,
-              0.03,
-              true,
-            )
-          }
         }
-        if (car.landed > 2) {
-          for (let k = 0; k < 14; k++) {
-            this.step.set(
-              car.x + (Math.random() - 0.5) * 2,
-              car.y - 0.35,
-              car.z + (Math.random() - 0.5) * 2,
-            )
-            this.spray.add(
-              this.step,
-              car.vx * 0.5 + (Math.random() - 0.5) * 5,
-              1 + Math.random() * 1.6,
-              car.vz * 0.5 + (Math.random() - 0.5) * 5,
-              0.8 + Math.random() * 0.6,
-              0.4,
-              2.4,
-              false,
-            )
-          }
+        if (wild + (w.onRoad ? 0 : 0.35) > 0.3 && Math.random() < rate * dt * 0.8 && near < 45) {
+          this.step.set(x, w.ground + 0.08, z)
+          const kick = 2 + Math.random() * 3.5
+          this.spray.add(
+            this.step,
+            car.vx * 0.45 - s * kick * car.spin + (Math.random() - 0.5) * 3,
+            1.4 + Math.random() * 2.8,
+            car.vz * 0.45 - c * kick * car.spin + (Math.random() - 0.5) * 3,
+            0.5 + Math.random() * 0.45,
+            0.03 + Math.random() * 0.05,
+            0.03,
+            true,
+          )
         }
-      } else for (let k = 0; k < 4; k++) this.trails.lift(n * 4 + k)
+      }
+      if (car.landed > 2 && near < 170) {
+        for (let k = 0; k < 14; k++) {
+          this.step.set(
+            car.x + (Math.random() - 0.5) * 2,
+            car.y - 0.35,
+            car.z + (Math.random() - 0.5) * 2,
+          )
+          this.spray.add(
+            this.step,
+            car.vx * 0.5 + (Math.random() - 0.5) * 5,
+            1 + Math.random() * 1.6,
+            car.vz * 0.5 + (Math.random() - 0.5) * 5,
+            0.8 + Math.random() * 0.6,
+            0.4,
+            2.4,
+            false,
+          )
+        }
+      }
+      if (near < 70) this.fumes(car, s, c, dt)
       car.landed = car.knock = 0
     })
+  }
+
+  /** Breath from the exhaust: thick when pulling away, a pop on every gear change. */
+  private fumes(car: Car, s: number, c: number, dt: number) {
+    const was = this.gears.get(car.id) ?? 1
+    this.gears.set(car.id, car.gear)
+    const pop = car.gear > was && car.throttle > 0.5
+    const slow = clamp(1 - car.speed / 22, 0, 1)
+    const count = pop ? 5 : Math.random() < (4 + car.throttle * 26 * slow) * dt ? 1 : 0
+    const [side, height, back] = PIPES[car.id]
+    for (let k = 0; k < count; k++) {
+      this.step.set(car.x + c * side - s * back, car.y - 0.5 + height, car.z - s * side - c * back)
+      const push = 1.2 + Math.random() * 1.6 + (pop ? 2.5 : 0)
+      this.spray.add(
+        this.step,
+        car.vx * 0.55 - s * push + (Math.random() - 0.5) * 0.5,
+        0.25 + Math.random() * 0.4,
+        car.vz * 0.55 - c * push + (Math.random() - 0.5) * 0.5,
+        0.35 + Math.random() * 0.4 + slow * 0.5,
+        0.07,
+        0.45 + slow * 0.5,
+        false,
+      )
+    }
   }
 
   private draw(dt: number, moving: boolean) {
@@ -558,7 +597,9 @@ export class Game {
     U.uRush.value = clamp((me.speed - 6) / 18, 0, 1) * (moving ? 1 : 0)
     this.fade = clamp(this.fade + (this.covered ? dt : -dt) * 3.2, 0, 1)
     this.pipe.film.uFade.value = this.fade
-    const mirror = LOOKS[w.map].mirror ? me.y - 0.5 : null
+    // The road under the car, not the car itself, so puddles stay still during a jump.
+    const mirror = LOOKS[w.map].mirror ? w.land.height(p.x, p.z) : null
+    U.uMirrorY.value = mirror ?? 0
     this.pipe.render(this.scene, this.casters, this.spray.scene, cam, mirror, () =>
       this.hideForMirror(),
     )
