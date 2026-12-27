@@ -19,7 +19,7 @@ import {
 import { U } from './uniforms'
 
 /** Pieces of track kept: enough for four cars over a whole race. */
-const MAX = 90000
+const MAX = 150000
 const VERT = /* glsl */ `
 attribute vec4 a, b;
 uniform vec4 uTrailBox;
@@ -52,12 +52,20 @@ void main() {
   gl_FragColor = vec4(dip * vStrength.x, edge * vStrength.x, dip * vStrength.y, 1.);
 }`
 
+const picture = (size: number) =>
+  new WebGLRenderTarget(size, size, {
+    type: HalfFloatType,
+    minFilter: LinearFilter,
+    magFilter: LinearFilter,
+    depthBuffer: false,
+  })
+
 /**
  * Every tyre mark of the race, kept as a list and redrawn around the camera.
  * Marks never fade, and a rival's marks are there when you reach them.
  */
 export class Trails {
-  private readonly target: WebGLRenderTarget
+  private target: WebGLRenderTarget
   private readonly scene = new Scene()
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private readonly a = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4)
@@ -65,7 +73,7 @@ export class Trails {
   private readonly geometry = new InstancedBufferGeometry()
   private readonly last = new Map<number, [number, number, number]>()
   private readonly width: number
-  private readonly size: number
+  private size: number
   private from = 0
   private fresh = 0
   count = 0
@@ -73,12 +81,7 @@ export class Trails {
   constructor(size: number, width: number) {
     this.size = size
     this.width = width
-    this.target = new WebGLRenderTarget(size, size, {
-      type: HalfFloatType,
-      minFilter: LinearFilter,
-      magFilter: LinearFilter,
-      depthBuffer: false,
-    })
+    this.target = picture(size)
     U.uTrail.value = this.target.texture
     const quad = new BufferGeometry()
     quad.setAttribute(
@@ -114,9 +117,13 @@ export class Trails {
     this.scene.add(mesh)
   }
 
-  dispose() {
+  /** Sharper or coarser, with every mark kept. */
+  resize(size: number) {
+    if (size === this.size) return
     this.target.dispose()
-    this.geometry.dispose()
+    this.size = size
+    this.target = picture(size)
+    U.uTrail.value = this.target.texture
   }
 
   clear() {
@@ -136,7 +143,7 @@ export class Trails {
       return
     }
     const d = Math.hypot(x - was[0], z - was[1])
-    if (d < 0.45) return
+    if (d < 0.5) return
     if (d < 6) {
       const k = this.from
       this.a.setXYZW(k, was[0], was[1], was[2], half)
