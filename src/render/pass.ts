@@ -39,6 +39,11 @@ export class Pass {
     renderer.setRenderTarget(target, layer)
     renderer.render(this.scene, camera)
   }
+  /** Starts compiling without waiting for it. */
+  warm(renderer: WebGLRenderer, target: WebGLRenderTarget | null) {
+    renderer.setRenderTarget(target)
+    return renderer.compileAsync(this.scene, camera)
+  }
   dispose() {
     this.material.dispose()
   }

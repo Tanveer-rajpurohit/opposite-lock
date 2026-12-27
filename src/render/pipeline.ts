@@ -405,6 +405,8 @@ export class Pipeline {
       stencil: false,
       powerPreference: 'high-performance',
     })
+    // Direct3D prints harmless notes for every shader; ask for them with #shaders.
+    this.renderer.debug.checkShaderErrors = location.hash === '#shaders'
     this.renderer.toneMapping = NoToneMapping
     this.renderer.autoClear = false
     this.renderer.setClearColor(0, 0)
@@ -470,6 +472,27 @@ export class Pipeline {
     this.film.uHigh.value.set(...grade.lights)
     this.cut()
   }
+  /** Compiles every shader side by side, so the first frame does not have to do it one by one. */
+  async warm(scene: Scene, casters: Scene, spray: Scene, camera: PerspectiveCamera) {
+    const { renderer: r } = this
+    const jobs = [
+      this.shaftPass.warm(r, this.shaftA),
+      this.smoothPass.warm(r, this.shaftB),
+      this.joinPass.warm(r, this.joined),
+      this.motionPass.warm(r, this.moved),
+      this.downPass.warm(r, this.moved),
+      this.upPass.warm(r, this.moved),
+      this.filmPass.warm(r, null),
+    ]
+    r.setRenderTarget(this.main)
+    jobs.push(r.compileAsync(scene, camera), r.compileAsync(casters, camera))
+    r.setRenderTarget(this.spray)
+    jobs.push(r.compileAsync(spray, camera))
+    r.setRenderTarget(null)
+    // Only a head start: if the driver never answers, the first frame compiles what is left.
+    await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 6000))])
+  }
+
   /** The view jumped, so nothing should smear into the next frame. */
   cut() {
     this.fresh = true
