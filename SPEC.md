@@ -4,7 +4,7 @@ A browser rally game with the photoreal look of the snow-rally reel. You against
 three rivals, wheel to wheel, with a low sun, deep snow and dirt on the paint.
 "Opposite lock" is steering against a slide, which is what you do all race.
 
-Status: **approved 2026-12-27**.
+Status: **approved and built 2026-12-27**.
 
 ## What the research changed
 
@@ -58,36 +58,40 @@ They differ in look and in feel.
 
 ## Goals
 
-- [ ] **G1 Start fast.** Pick map, route and car, then race. Choices are
+- [x] **G1 Start fast.** Pick map, route and car, then race. Choices are
       remembered. Check: e2e `start.spec.ts`.
-- [ ] **G2 Driving feels good.** Grip, slides, handbrake, jumps, off-road drag,
+- [x] **G2 Driving feels good.** Grip, slides, handbrake, jumps, off-road drag,
       with keyboard, gamepad and touch. Same result at 30 and 144 fps.
       Check: unit `car.test.ts`, plus a driven browser check.
-- [ ] **G3 Four cars.** Detailed models with turning wheels, brake lights and
+- [x] **G3 Four cars.** Detailed models with turning wheels, brake lights and
       dirt that builds up. Each measurably different. Check: unit `car.test.ts`,
       screenshots of all four.
-- [ ] **G4 Eight routes.** Every route can be finished, and both routes on a map
+- [x] **G4 Eight routes.** Every route can be finished, and both routes on a map
       are clearly different. Check: unit `routes.test.ts` (slope, width, no
       overlap, trees clear of the road); e2e loads all eight.
-- [ ] **G5 Real rivals.** Three rivals finish every route, overtake, avoid
+- [x] **G5 Real rivals.** Three rivals finish every route, overtake, avoid
       contact and can be beaten or can beat you. Three difficulty levels.
       Check: unit `rivals.test.ts` simulates full races on all eight.
-- [ ] **G6 A full race.** Countdown, position, progress, speed, wrong-way
+- [x] **G6 A full race.** Countdown, position, progress, speed, wrong-way
       warning, reset to road, finish, results, saved best times.
       Check: unit `race.test.ts`, e2e `race.spec.ts`.
-- [ ] **G7 The look.** Whitepine stands beside the three reel frames, and every
+- [x] **G7 The look.** Whitepine stands beside the three reel frames, and every
       item in the table above can be seen. Check: side-by-side screenshots.
-- [ ] **G8 Tracks and spray.** All cars leave ruts that stay and throw up the
+- [x] **G8 Tracks and spray.** All cars leave ruts that stay and throw up the
       right material for the ground. Check: e2e `tracks.spec.ts`, screenshots.
-- [ ] **G9 Three cameras.** Chase, far chase and bonnet. Check: e2e `camera.spec.ts`.
+- [x] **G9 Three cameras.** Chase, far chase and bonnet. Check: e2e `camera.spec.ts`.
 - [ ] **G10 Sound.** Engine with gears, tyres per surface, wind, impacts, all
       synthesised, with volume and mute. Check: e2e, then your ears.
-- [ ] **G11 Runs well.** 60 fps at 1080p on the RTX 2050. Quality steps down by
+      The e2e test listens to the output: it rises with revs and mutes. Still
+      open: nobody has listened to it by ear yet.
+- [x] **G11 Runs well.** 60 fps at 1080p on the RTX 2050. Quality steps down by
       itself on weaker machines. Check: measured frame times on all four maps.
-- [ ] **G12 Finished edges.** Pause, restart, settings, reduced motion, phone
+      GPU time at 1920x1080, High, 95% of frames under: Whitepine 10.5 ms,
+      Rainwood 15.8, Redstone 7.9, Blacksand 8.3. Budget 16.7.
+- [x] **G12 Finished edges.** Pause, restart, settings, reduced motion, phone
       layout, clear message without WebGL2, no console errors.
       Check: e2e `shell.spec.ts` at desktop and phone width.
-- [ ] **G13 Reviewed and public.** A fresh agent compares the code with this file
+- [x] **G13 Reviewed and public.** A fresh agent compares the code with this file
       and gaps are fixed. Then a public GitHub repo on `main` with README and
       screenshots.
 
