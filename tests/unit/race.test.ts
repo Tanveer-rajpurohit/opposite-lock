@@ -79,6 +79,39 @@ describe('race', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b))
     for (const e of race.entries) expect(e.car.speed).toBeLessThan(2)
   })
+  it('puts back a player who is wedged against something', () => {
+    const race = make()
+    go(race, COUNTDOWN + 0.1)
+    const { car } = race.player
+    car.place(race.land, race.route, 600, 0)
+    // A wall of rocks right across the nose
+    const [x, z] = car.point(0, 3.2)
+    for (const k of [-1.5, 0, 1.5])
+      race.solids.add(x + k * Math.cos(car.yaw), z - k * Math.sin(car.yaw), 1)
+    let resets = 0
+    race.onReset = (e) => {
+      if (e === race.player) resets++
+    }
+    go(race, 3, { throttle: 1 })
+    expect(resets).toBe(0)
+    go(race, 3, { throttle: 1 })
+    expect(resets).toBeGreaterThan(0)
+  })
+  it('never lets cars drive through each other, and a hit changes both', () => {
+    const race = make()
+    go(race, COUNTDOWN + 0.1)
+    const a = race.entries[0].car
+    const b = race.player.car
+    a.place(race.land, race.route, 620, 0, 5)
+    b.place(race.land, race.route, 610, 0, 30)
+    let closest = 99
+    for (let t = 0; t < 1; t += DT) {
+      race.step({ ...idle(), throttle: 1 })
+      closest = Math.min(closest, Math.hypot(a.x - b.x, a.z - b.z))
+    }
+    expect(closest).toBeGreaterThan(1.7)
+    expect(a.speed).toBeGreaterThan(9)
+  })
   it('gives the same race at any screen speed', () => {
     // The game feeds whole steps, so 30 and 144 fps differ only in how steps are grouped.
     const play = (fps: number) => {

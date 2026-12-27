@@ -31,6 +31,7 @@ export class Race {
   onReset: (e: Entry) => void = () => {}
   private lost = 0
   private wrong = 0
+  private wedged = 0
   private readonly cars: Car[]
   readonly land: Land
   readonly place: Place
@@ -157,6 +158,10 @@ export class Race {
       this.wrongWay = false
       return
     }
+    // Pushing hard and going nowhere: wedged against something.
+    const push = car.throttle > 0.3 || car.brake > 0.3
+    this.wedged = push && car.speed < 1.5 && this.clock > 2 ? this.wedged + DT : 0
+    if (this.wedged > 3.5) this.putBack(this.player)
     const i = car.spot.i
     const back = car.vx * this.route.tx[i] + car.vz * this.route.tz[i] < -4
     this.wrong = back ? this.wrong + DT : 0
@@ -188,7 +193,7 @@ export class Race {
     e.car.place(this.land, this.route, s - back, side, 8)
     e.rival?.freed()
     e.reset = 0
-    this.lost = this.wrong = 0
+    if (e === this.player) this.lost = this.wrong = this.wedged = 0
     this.onReset(e)
   }
 }
