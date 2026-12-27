@@ -46,6 +46,11 @@ export class Input {
       const action = ACTIONS[e.code]
       if (action) this.onAction(action)
       if (!this.active || !KEYS[e.code]) return
+      // Someone with a touch screen and a keyboard has picked the keyboard.
+      if (this.usingTouch) {
+        this.usingTouch = false
+        this.onDevice()
+      }
       this.held.add(KEYS[e.code])
       e.preventDefault()
     })
@@ -118,7 +123,7 @@ export class Input {
   readMenu() {
     const p = this.pad()
     if (!p) return
-    if (p.hit(9)) this.onAction('pause')
+    if (p.hit(9) && !document.querySelector('dialog[open]')) this.onAction('pause')
     if (p.hit(0)) this.onMenu(0)
     if (p.hit(12) || p.hit(14)) this.onMenu(-1)
     if (p.hit(13) || p.hit(15)) this.onMenu(1)
