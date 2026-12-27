@@ -146,6 +146,7 @@ export class Car {
     this.pitch = Math.atan2((at[0] + at[1] - at[2] - at[3]) / 2, FRONT + REAR)
     this.roll = Math.atan2((at[0] + at[2] - at[1] - at[3]) / 2, 2 * WHEEL_X)
     this.y = (at[0] + at[1] + at[2] + at[3]) / 4 + RIDE
+    for (const w of this.wheels) w.squash = SAG
     this.spot = route.locate(this.x, this.z)
   }
 
