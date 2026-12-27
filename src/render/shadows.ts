@@ -6,6 +6,7 @@ import {
   NearestFilter,
   OrthographicCamera,
   type PerspectiveCamera,
+  RedFormat,
   type Scene,
   UnsignedIntType,
   Vector3,
@@ -33,6 +34,7 @@ export class Shadows {
     depth.compareFunction = LessEqualCompare
     depth.minFilter = depth.magFilter = LinearFilter
     this.target = new WebGLRenderTarget(size * 3, size, {
+      format: RedFormat,
       depthTexture: depth,
       minFilter: NearestFilter,
       magFilter: NearestFilter,

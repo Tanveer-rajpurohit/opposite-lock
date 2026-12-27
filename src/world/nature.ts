@@ -33,7 +33,7 @@ attribute vec2 more;
 attribute vec3 info;
 uniform vec3 uCam;
 uniform vec2 uRange;
-uniform float uTime, uSway;
+uniform float uTime, uSway, uPlump;
 varying vec3 vPos, vNor, vInfo, vRoot;
 varying vec2 vUv;
 varying float vMix, vFade, vDist;
@@ -133,7 +133,7 @@ void main() {
   s.n = n;
   s.ao *= mix(.55, 1., smoothstep(0., .9, vPos.y - vRoot.y + .15));
   float sun = hillLight(vPos.xz, vPos.y - heightAt(vPos.xz));
-  if (sun > 0.) sun *= sunShadow(vPos, n, vDist, grain, 6);
+  if (sun > 0.) sun *= sunShadow(vPos, n, vDist, grain, 4);
   sun *= mix(.45, 1., s.ao);
   gl_FragColor = vec4(shade(s, vPos, v, sun), alpha);
 }`
@@ -154,6 +154,16 @@ void main() {
   if (uCut > .5 && vInfo.x > .5 && texture2D(uLeaf, vUv).r < .42) discard;
   gl_FragColor = vec4(1.);
 }`
+
+/** The widest map is too coarse for leaves, so cards are drawn smaller and solid: far cheaper. */
+const SOLID_VERT = /* glsl */ `
+${PLACE}
+void main() {
+  vUv = uv; vInfo = info; vMix = 0.; vFade = 1.; vDist = 0.; vRoot = vec3(0); vNor = normal;
+  vPos = stand(info.x > .5 ? mix(vec3(0., position.y, 0.), position, uPlump) : position);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.);
+}`
+const SOLID_FRAG = /* glsl */ `void main() { gl_FragColor = vec4(1.); }`
 
 /** Far trees: a flat picture of the tree, lit with a second picture of its shape. */
 const CARD_VERT = /* glsl */ `
@@ -239,6 +249,8 @@ interface Level {
   geometry: InstancedBufferGeometry
   place: InstancedBufferAttribute
   more: InstancedBufferAttribute
+  /** Simpler shape at the same places, for the wide shadow maps */
+  twin?: InstancedBufferGeometry
 }
 function instanced(g: BufferGeometry, max: number, moving: boolean): Level {
   const geometry = new InstancedBufferGeometry()
@@ -309,6 +321,7 @@ class Crowd {
     levels.forEach((l, i) => {
       l.shapes.forEach((v, j) => {
         v.geometry.instanceCount = counts[i][j]
+        if (v.twin) v.twin.instanceCount = counts[i][j]
         for (const at of [v.place, v.more]) {
           at.clearUpdateRanges()
           at.addUpdateRange(0, counts[i][j] * at.itemSize)
@@ -356,6 +369,7 @@ export class Nature {
       },
       uPlant: { value: look.tree.kind === 'broadleaf' ? 2 : 1 },
       uCut: { value: kind === 'tree' && look.tree.kind !== 'basalt' ? 1 : 0 },
+      uPlump: { value: look.tree.kind === 'pine' ? 0.72 : 0.8 },
       uSway: {
         value: kind === 'tuft' ? 0.35 : look.tree.kind === 'basalt' || kind === 'rock' ? 0 : 0.22,
       },
@@ -380,7 +394,9 @@ export class Nature {
       nearFar,
       420,
       paint('tree'),
-      0,
+      // Shadows are soft, so the simple tree is enough to cast them.
+      7,
+      [0, 1, 2].map((k) => shape(k, false)),
     )
     this.level(
       trees,
@@ -412,7 +428,7 @@ export class Nature {
       60,
       500,
       paint('rock'),
-      0,
+      4,
     )
     this.level(
       rocks,
@@ -450,6 +466,7 @@ export class Nature {
     max: number,
     paint: Record<string, { value: unknown }>,
     skip: number,
+    simple?: BufferGeometry[],
   ) {
     const uniforms = { ...U, ...paint, uRange: { value: new Vector2(near, far) } }
     const material = new ShaderMaterial({
@@ -465,18 +482,36 @@ export class Nature {
       fragmentShader: CAST_FRAG,
       side: 2,
     })
-    this.trash.push(material, dark)
-    const levels = shapes.map((g) => {
+    const solid = new ShaderMaterial({
+      uniforms,
+      vertexShader: SOLID_VERT,
+      fragmentShader: SOLID_FRAG,
+      side: 2,
+    })
+    this.trash.push(material, dark, solid)
+    const cast = (g: InstancedBufferGeometry, m: ShaderMaterial, out: number) => {
+      const c = new Mesh(g, m)
+      c.frustumCulled = false
+      c.userData.skip = out
+      this.casters.push(c)
+    }
+    const levels = shapes.map((g, k) => {
       const l = instanced(g, max, true)
       const mesh = new Mesh(l.geometry, material)
       mesh.frustumCulled = false
       this.group.add(mesh)
       if (skip === 8) this.small.push(mesh)
-      else {
-        const c = new Mesh(l.geometry, dark)
-        c.frustumCulled = false
-        c.userData.skip = skip
-        this.casters.push(c)
+      else if (!simple) {
+        if ((skip | 4) !== 7) cast(l.geometry, dark, skip | 4)
+        if (!(skip & 4)) cast(l.geometry, solid, 3)
+      }
+      if (simple) {
+        l.twin = instanced(simple[k], 1, true).geometry
+        l.twin.setAttribute('place', l.place)
+        l.twin.setAttribute('more', l.more)
+        cast(l.twin, dark, 4)
+        cast(l.twin, solid, 3)
+        this.trash.push(l.twin)
       }
       this.trash.push(l.geometry)
       return l
