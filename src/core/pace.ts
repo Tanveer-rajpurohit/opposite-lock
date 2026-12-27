@@ -13,7 +13,8 @@ export class Pace {
   }
   /** Feed every frame. True when most frames in the last few seconds were slow. */
   tooSlow(dt: number) {
-    this.time += dt
+    // A single long stall says nothing about the machine.
+    this.time += Math.min(dt, 0.25)
     this.frames++
     if (dt > SLOW) this.slow++
     if (this.time < WINDOW) return false
