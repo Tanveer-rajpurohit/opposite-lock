@@ -38,6 +38,7 @@ export class Rig {
     shake: boolean,
   ) {
     this.time += dt
+    if (cam.view?.enabled) cam.clearViewOffset()
     const v = car.speed
     const fast = clamp(v / 52, 0, 1)
     // Lean the view towards where the car is going, not where it points.
@@ -59,7 +60,7 @@ export class Rig {
       const s = Math.sin(p.yaw)
       const c = Math.cos(p.yaw)
       const up = Math.sin(p.pitch)
-      this.at.set(p.x + s * 0.55 + jx * 0.4, p.y + 0.62 + up * 0.5 + jy * 0.4, p.z + c * 0.55)
+      this.at.set(p.x + s * 0.62 + jx * 0.4, p.y + 0.78 + up * 0.5 + jy * 0.4, p.z + c * 0.62)
       this.to.set(this.at.x + s * 10, this.at.y + up * 10 - 0.75, this.at.z + c * 10)
       fov = lerp(62, 74, fast)
       cam.up.set(
@@ -102,14 +103,14 @@ export class Rig {
     const d = 5.9
     this.at.set(car.x + Math.sin(a) * d, 0, car.z + Math.cos(a) * d)
     this.at.y = Math.max(car.y + 0.52, land.height(this.at.x, this.at.z) + 0.55)
-    // Keep the car clear of the menu: to the right on wide screens, high on tall ones.
-    const sx = Math.cos(a)
-    const sz = -Math.sin(a)
-    const off = wide ? -1.35 : 0
-    this.to.set(car.x + sx * off, car.y + (wide ? 0.14 : -0.75), car.z + sz * off)
+    this.to.set(car.x, car.y + 0.14, car.z)
     cam.up.set(0, 1, 0)
     cam.position.copy(this.at)
     cam.lookAt(this.to)
+    // Keep the car clear of the menu: to the right on wide screens, high on tall ones.
+    const [w, h] = [innerWidth, innerHeight]
+    if (wide) cam.setViewOffset(w, h, -Math.min(204, w * 0.25), 0, w, h)
+    else cam.setViewOffset(w, h, 0, h * 0.31, w, h)
     this.lens(cam, 42)
   }
 
