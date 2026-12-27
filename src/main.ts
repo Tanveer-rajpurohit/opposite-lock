@@ -20,15 +20,9 @@ function broken(title: string, text: string) {
 }
 $('reload').onclick = () => location.reload()
 
-function results(game: Game) {
+/** Filled in again as each rival crosses the line. */
+function timeCard(game: Game) {
   const race = game.race!
-  const { place, time } = race.player
-  $('results-title').textContent = ['You won', 'Second place', 'Third place', 'Last place'][
-    place - 1
-  ]
-  $('results-line').textContent = game.newBest
-    ? `${formatTime(time)}. Your best on this road.`
-    : `${formatTime(time)} on ${race.route.def.name}.`
   const rows = [...race.entries].sort((a, b) => a.place - b.place)
   $('card').replaceChildren(
     ...rows.map((e) => {
@@ -49,6 +43,18 @@ function results(game: Game) {
       return tr
     }),
   )
+}
+
+function results(game: Game) {
+  const race = game.race!
+  const { place, time } = race.player
+  $('results-title').textContent = ['You won', 'Second place', 'Third place', 'Last place'][
+    place - 1
+  ]
+  $('results-line').textContent = game.newBest
+    ? `${formatTime(time)}. Your best on this road.`
+    : `${formatTime(time)} on ${race.route.def.name}.`
+  timeCard(game)
   const other = PLACES[game.save.map].routes[game.save.route ? 0 : 1]
   $('next').textContent = `Try ${other.name}`
 }
@@ -94,12 +100,14 @@ async function boot() {
   }
   game.input.onDevice = device
   let was: Phase = 'loading'
+  /** Cars that have finished */
+  let home = 0
   game.onPhase = (p) => {
     $('menu').hidden = p !== 'menu'
     $('paused').hidden = p !== 'paused'
     $('results').hidden = p !== 'results'
     $('hud').hidden = p !== 'race' && p !== 'grid' && p !== 'paused'
-    if (p === 'grid' && was !== 'paused') hud.begin()
+    hud.update(0)
     if (p === 'menu' && was !== 'loading') menu.refresh()
     if (p === 'results') results(game)
     if (p !== 'grid' && p !== 'race') {
@@ -111,11 +119,24 @@ async function boot() {
   }
   game.onFrame = (dt) => {
     if (game.phase !== 'menu') hud.update(dt)
+    if (game.phase === 'results') {
+      const now = game.race!.entries.filter((e) => e.time).length
+      if (now !== home) timeCard(game)
+      home = now
+    }
     if (game.phase === 'race' && game.race!.clock > 4) $('t-hint').style.opacity = '0'
   }
 
   $('resume').onclick = () => game.resume()
   $('again').onclick = $('rematch').onclick = () => game.start()
+  $('p-reset').onclick = () => {
+    game.resume()
+    if (game.phase === 'race') game.race!.putBack(game.race!.player)
+  }
+  $('p-camera').onclick = () => {
+    game.nextCamera()
+    game.resume()
+  }
   $('quit').onclick = $('home').onclick = () => game.menu()
   $('next').onclick = () => {
     game.save.route = game.save.route ? 0 : 1
