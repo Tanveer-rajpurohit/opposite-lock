@@ -48,6 +48,8 @@ export const U = {
   uMirror: v<Texture | null>(null),
   uMirrorMat: v(new Matrix4()),
   uMirrorOn: v(0),
+  /** Height of the mirror plane */
+  uMirrorY: v(0),
   /** Plane used to clip the mirrored view: normal and offset */
   uClip: v(new Vector4(0, 0, 0, 1)),
 

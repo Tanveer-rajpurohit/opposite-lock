@@ -369,7 +369,7 @@ precision highp float;
 varying vec3 vPos;
 uniform vec3 uCam, uDeep, uShallow;
 uniform vec4 uClip;
-uniform float uTime, uWaves, uMirrorOn, uWater;
+uniform float uTime, uWaves, uMirrorOn, uMirrorY, uWater;
 uniform sampler2D uMirror;
 uniform mat4 uMirrorMat;
 ${NOISE}
@@ -401,7 +401,9 @@ void main() {
   vec3 r = reflect(-v, n); r.y = abs(r.y);
   vec3 sky = envAt(r, .02);
   if (uMirrorOn > .5) {
-    vec4 q = uMirrorMat * vec4(vPos + vec3(n.x, 0., n.z) * (2. + d * .1), 1.);
+    // The picture was taken at road height. Follow the reflected ray up to that level first.
+    vec3 at = vPos + r * clamp((uMirrorY - uWater) / max(r.y, .02), 0., 400.);
+    vec4 q = uMirrorMat * vec4(at + vec3(n.x, 0., n.z) * (2. + d * .1), 1.);
     vec2 u = q.xy / q.w;
     float ok = step(0., u.x) * step(u.x, 1.) * step(0., u.y) * step(u.y, 1.);
     sky = mix(sky, texture2D(uMirror, u).rgb, ok * .85);
