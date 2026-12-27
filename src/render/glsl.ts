@@ -79,9 +79,11 @@ float sunShadow(vec3 p, vec3 n, float dist, float grain, int taps) {
   float edge = c == 0 ? uShadowFar.x : c == 1 ? uShadowFar.y : uShadowFar.z;
   if (c < 2 && dist > edge * (.84 + .16 * grain)) c++;
   float texel = c == 0 ? uShadowTexel.x : c == 1 ? uShadowTexel.y : uShadowTexel.z;
-  vec3 at = p + n * texel * 2.4 + uSun * texel;
+  // Step off the surface by as much as the blur reaches, or it shades itself in dots.
+  float reach = c == 0 ? .055 : c == 1 ? .13 : .3;
+  vec3 at = p + n * (texel * 1.6 + reach * .75) + uSun * (texel + reach * .35);
   vec3 q = (uShadowMat[c] * vec4(at, 1.)).xyz;
-  float r = (c == 0 ? .055 : c == 1 ? .13 : .3) / (texel) * uShadowSize.x;
+  float r = reach / texel * uShadowSize.x;
   float a = grain * 6.2831853;
   mat2 turn = mat2(cos(a), sin(a), -sin(a), cos(a));
   float s = 0.;
@@ -136,7 +138,7 @@ vec3 shade(Surf s, vec3 p, vec3 v, float sun) {
   if (uLamp > 0.) {
     vec3 l = normalize(uLampPos - p);
     float a = lampAt(p);
-    c += vec3(1., .86, .66) * a * (diff * max(dot(s.n, l), 0.) + fr * ggx(s.n, v, l, max(s.rough, .15)));
+    c += vec3(1., .86, .66) * a * (diff * mix(max(dot(s.n, l), 0.), 1., .16) + fr * ggx(s.n, v, l, max(s.rough, .15)));
   }
   return c;
 }

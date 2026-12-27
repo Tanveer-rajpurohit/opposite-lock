@@ -193,7 +193,7 @@ void main() {
   }
   s.n = n;
   float sun = hillLight(vPos.xz, vPos.y - heightAt(vPos.xz));
-  if (sun > 0.) sun *= sunShadow(vPos, normalize(vNor), dist, ign(gl_FragCoord.xy), 12);
+  if (sun > 0.) sun *= sunShadow(vPos, gl_FrontFacing ? normalize(vNor) : -normalize(vNor), dist, ign(gl_FragCoord.xy), 12);
   s.ao *= mix(.6, 1., smoothstep(.1, .7, vPos.y - heightAt(vPos.xz)));
   vec3 c = shade(s, vPos, v, sun);
   if (coat > 0.) {
