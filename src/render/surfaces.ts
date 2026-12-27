@@ -191,6 +191,9 @@ void main() {
   }
 }`
 
+/** Kept alive so the shaders are compiled once, early, while the land is being worked out. */
+export const groundShaders = () => [new Pass({}, HEIGHT), new Pass({}, DERIVE)]
+
 export interface GroundMaps {
   /** Normal, height and occlusion, one layer per material */
   shape: Texture
@@ -229,7 +232,7 @@ export function makeGround(
       generateMipmaps: true,
       depthBuffer: false,
     })
-    t.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    t.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
     return t
   }
   const shape = make()

@@ -119,13 +119,15 @@ ${HEIGHT}
 ${HILLSHADE}
 ${TRAIL}
 struct Layer { vec3 colour; float rough; vec3 n; float h; float ao; };
-Layer layerAt(vec2 u, float k) {
+/** x and y: how fast u changes across one pixel, passed in so unused layers can be skipped */
+Layer layerAt(vec2 u, vec2 x, vec2 y, float k) {
   // A second, larger and turned copy hides the repeat.
-  vec4 s = texture(uShape, vec3(u, k));
-  vec4 c = texture(uColour, vec3(u, k));
-  vec2 w = mat2(.8, .6, -.6, .8) * u * .23 + .37;
-  vec4 s2 = texture(uShape, vec3(w, k));
-  vec4 c2 = texture(uColour, vec3(w, k));
+  vec4 s = textureGrad(uShape, vec3(u, k), x, y);
+  vec4 c = textureGrad(uColour, vec3(u, k), x, y);
+  mat2 turn = mat2(.8, .6, -.6, .8);
+  vec2 w = turn * u * .23 + .37, wx = turn * x * .23, wy = turn * y * .23;
+  vec4 s2 = textureGrad(uShape, vec3(w, k), wx, wy);
+  vec4 c2 = textureGrad(uColour, vec3(w, k), wx, wy);
   Layer l;
   l.colour = c.rgb * mix(vec3(1.), c2.rgb / max(dot(c2.rgb, vec3(.333)), .02), .35) * (.82 + .36 * s2.b);
   l.rough = c.a;
@@ -148,7 +150,7 @@ float raise(float t, float low, float high) {
 void main() {
   if (vBox.w > .5) {
     vec2 q = abs(vPos.xz - vBox.xy);
-    if (max(q.x, q.y) < vBox.z - exp2(vBox.w) * .02) discard;
+    if (max(q.x, q.y) < vBox.z - exp2(vBox.w) * .125) discard;
   }
   if (dot(vec4(vPos, 1.), uClip) < 0.) discard;
   vec2 p = vPos.xz;
@@ -166,14 +168,17 @@ void main() {
   float away = abs(side) + (1. - cover.g) * 50.;
   float edge = uHalf + (fine - .5) * 1.5 + (vnoise(p * 2.1) - .5) * .5;
   float road = 1. - smoothstep(edge - .35, edge + .45, away);
-  Layer ground = layerAt(p / uTile.y, 1.);
-  Layer extra = layerAt(p / uTile.w + .3, 3.);
+  vec3 gx = dFdx(vPos), gy = dFdy(vPos);
+  Layer ground = layerAt(p / uTile.y, gx.xz / uTile.y, gy.xz / uTile.y, 1.);
   float other;
   if (uKind < .5) other = smoothstep(.66, .8, broad + (fine - .5) * .25) * .0;
   else if (uKind < 1.5) other = smoothstep(.42, .62, broad + (fine - .5) * .3) * .9;
   else if (uKind < 2.5) other = smoothstep(.5, .66, broad + (fine - .5) * .3) * .8;
   else other = smoothstep(.4, .55, broad + (fine - .5) * .35) * smoothstep(1.5, 5., vPos.y - uWater);
-  Layer l = blend(ground, extra, raise(other, ground.h, extra.h));
+  Layer extra = ground;
+  if (other > .001 || (uKind < .5 && (road > .001 || vDist < 90.))) extra = layerAt(p / uTile.w + .3, gx.xz / uTile.w, gy.xz / uTile.w, 3.);
+  Layer l = ground;
+  if (other > .001) l = blend(ground, extra, raise(other, ground.h, extra.h));
   float cliff = smoothstep(.8, .62, up.y + (broad - .5) * .12 + (l.h - .5) * .08);
   if (uKind < .5) cliff = smoothstep(.76, .6, up.y + (broad - .5) * .22 + (l.h - .5) * .1);
   if (uBanded > .5) cliff = max(cliff, smoothstep(.93, .82, up.y + (fine - .5) * .06));
@@ -181,9 +186,14 @@ void main() {
     // Seen from the side, so steep faces are not stretched.
     vec3 w = pow(abs(up), vec3(4.)); w /= w.x + w.y + w.z;
     float lay = 2.;
-    Layer a = layerAt(vec2(vPos.z, vPos.y) / uTile.z, lay), b = layerAt(vec2(vPos.x, vPos.y) / uTile.z, lay);
-    Layer c = blend(a, b, w.z / (w.x + w.z + 1e-4));
-    if (uBanded < .5 && w.y > .2) c = blend(c, layerAt(p / uTile.z, lay), w.y);
+    float face = w.z / (w.x + w.z + 1e-4);
+    Layer c;
+    if (face < .97) c = layerAt(vPos.zy / uTile.z, gx.zy / uTile.z, gy.zy / uTile.z, lay);
+    if (face > .03) {
+      Layer b = layerAt(vPos.xy / uTile.z, gx.xy / uTile.z, gy.xy / uTile.z, lay);
+      if (face < .97) c = blend(c, b, face); else c = b;
+    }
+    if (uBanded < .5 && w.y > .2) c = blend(c, layerAt(p / uTile.z, gx.xz / uTile.z, gy.xz / uTile.z, lay), w.y);
     c.n.xy *= 1.3;
     if (uBanded > .5) {
       // Level bands of paler and darker stone, bent slightly by time.
@@ -201,8 +211,9 @@ void main() {
   float soft = uSoft * (1. - cliff);
 
   // --- Road ---
-  Layer r = layerAt(p / uTile.x, 0.);
   float lane = 0.;
+  if (road > .001) {
+  Layer r = layerAt(p / uTile.x, gx.xz / uTile.x, gy.xz / uTile.x, 0.);
   if (uKind < .5) {
     // Two worn lines through packed snow down to dirt and ice, wandering a little.
     float wander = (vnoise(p * .013) - .5) * 1.9 + side;
@@ -238,6 +249,7 @@ void main() {
   }
   l = blend(l, r, road);
   soft = mix(soft, uSoft * .45 * (1. - lane), road);
+  }
 
   // --- Fresh ruts ---
   float rut = 0., heap = 0.;
@@ -428,6 +440,8 @@ void main() {
   }
   gl_FragColor = vec4(n.x, n.z, min(over, 400.), texelFetch(uSide, i, 0).r);
 }`
+
+export const bakeShader = () => new Pass({}, BAKE)
 
 const linear = (c: string | number): [number, number, number] => {
   const k = new Color().setStyle(String(c), SRGBColorSpace)
