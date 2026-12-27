@@ -217,7 +217,7 @@ export class Car {
     let across = this.vx * cos - this.vz * sin
     const speed = Math.hypot(ahead, across)
     const travel = speed > 3 ? Math.atan2(across, Math.abs(ahead)) : 0
-    const lock = lerp(0.62, 0.17, smoothstep(6, 52, speed)) * lerp(1, spec.bite, 0.4)
+    const lock = lerp(0.62, 0.13, smoothstep(4, 46, speed)) * lerp(1, spec.bite, 0.4)
     let want = -input.steer * lock
     // The wheels lean into a slide on their own, as a rally driver would do it.
     if (ahead > 4) want += clamp(travel, -0.7, 0.7) * lerp(0.72, 0.4, Math.abs(input.steer))
@@ -309,7 +309,7 @@ export class Car {
       // Calms the spin, more so when the driver lets go or the slide gets too deep.
       const deep = smoothstep(0.55, 1.15, Math.abs(travel))
       const same = Math.sign(travel) !== Math.sign(this.yawRate)
-      const calm = 1.5 + (1 - Math.abs(input.steer)) * 3.2 + (same ? deep * 9 : 0)
+      const calm = 1.5 + (1 - Math.abs(input.steer)) * 6 + (same ? deep * 9 : 0)
       this.yawRate *= Math.exp(-calm * contact * dt)
       // Hands off the wheel, the nose swings back towards where the car is going.
       this.yawRate += travel * (1 - Math.abs(input.steer)) * 3.5 * slow * contact * dt
