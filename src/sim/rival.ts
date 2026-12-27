@@ -11,7 +11,7 @@ const NERVE: Record<Level, readonly [number, number, number]> = {
   Medium: [0.9, 0.87, 0.84],
   Hard: [0.96, 0.94, 0.915],
 }
-const POWER: Record<Level, number> = { Easy: 0.82, Medium: 0.95, Hard: 1 }
+const POWER: Record<Level, number> = { Easy: 0.82, Medium: 0.93, Hard: 1 }
 /** The most a rival's engine may change to keep a race close */
 export const CATCH_UP = 0.06
 
@@ -121,7 +121,7 @@ export class Rival {
     for (let d = 0; d <= 12; d += 4) limit = Math.min(limit, line.at(line.speed, s + v * 0.12 + d))
     limit = Math.min(limit * this.nerve * Math.sqrt(car.spec.grip), hold)
     // Off the ideal line the corner is tighter.
-    limit *= 1 - Math.min(0.12, Math.abs(this.shift) * 0.028)
+    limit *= 1 - Math.min(0.05, Math.abs(this.shift) * 0.012)
     const rough = Math.abs(mine) > route.half + 0.6
     if (rough) limit = Math.min(limit, 26)
     const over = v - limit
