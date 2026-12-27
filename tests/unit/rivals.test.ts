@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DT, idle } from '../../src/sim/car'
 import { MAP_IDS } from '../../src/sim/places'
 import { formatTime, Race } from '../../src/sim/race'
-import { CATCH_UP, type Level, Rival } from '../../src/sim/rival'
+import { type Level, Rival } from '../../src/sim/rival'
 import { world } from './help'
 
 /** A whole race where the player's seat is taken by another computer driver. */
@@ -57,7 +57,9 @@ describe.each(MAP_IDS)('%s', (map) => {
     expect(r.passes).toBeGreaterThan(0)
     places.push(r.race.player.place)
     expect(r.off).toBeLessThan(0.08)
-    expect(r.power).toBeLessThanOrEqual(1 + CATCH_UP)
+    // A rival's engine never beats the player's own, whatever the gap.
+    expect(r.power).toBeLessThanOrEqual(1)
+    expect(r.power).toBeGreaterThan(0.8)
   })
 })
 describe('levels', () => {
