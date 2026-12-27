@@ -21,6 +21,10 @@ const ACTIONS: Record<string, Action> = {
   KeyM: 'mute',
 }
 
+/** Keys are all or nothing, so ease them: slower at speed, quicker when letting go. */
+export const easeKey = (now: number, want: number, speed: number, dt: number) =>
+  damp(now, want, want === 0 || want * now < 0 ? 11 : 5.5 - Math.min(speed, 50) * 0.05, dt)
+
 /** Turns keys, gamepad and touch into the same pedals and wheel. */
 export class Input {
   readonly controls: Controls = idle()
@@ -124,9 +128,7 @@ export class Input {
     const h = this.held
     const c = this.controls
     const want = (h.has('right') ? 1 : 0) - (h.has('left') ? 1 : 0)
-    // Keys are all or nothing, so ease them: slower at speed, quicker when letting go.
-    const rate = want === 0 || want * this.key < 0 ? 11 : 7.5 - Math.min(speed, 50) * 0.07
-    this.key = damp(this.key, want, rate, dt)
+    this.key = easeKey(this.key, want, speed, dt)
     let steer = this.key + Math.sign(this.touch.steer) * Math.abs(this.touch.steer) ** 1.3
     let go = h.has('go') ? 1 : 0
     let stop = h.has('stop') ? 1 : 0
