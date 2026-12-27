@@ -42,9 +42,9 @@ const RULES: Record<MapId, Record<Kind, Rule>> = {
       gap: 7.2,
       clear: 4.5,
       steep: 0.75,
-      size: [0.62, 1.3],
+      size: [0.66, 1.6],
       chance: (l, x, z, d) =>
-        lerp(patch(l, x, z, 170, 0.0) * 0.85, patch(l, x, z, 90, 0.02) * 0.62, d < 25 ? 1 : 0),
+        lerp(patch(l, x, z, 170, 0.0) * 0.85, patch(l, x, z, 90, -0.06) * 0.72, d < 25 ? 1 : 0),
     },
     rock: {
       gap: 13,
@@ -174,6 +174,17 @@ function sow(land: Land, rule: Rule, seed: number): Scatter {
   return { count: x.length, x, z, scale, turn, mix }
 }
 
+/** Close enough to a road to be hit, so it must be solid and must always be drawn. */
+export const inReach = (land: Land, x: number, z: number) => land.toRoad(x, z) <= 60
+/** Which things to draw at a quality that shows only a share of the distant ones. */
+export function shown(land: Land, s: Scatter, share: number) {
+  const list: number[] = []
+  for (let k = 0; k < s.count; k++) {
+    if (s.mix[k] <= share || inReach(land, s.x[k], s.z[k])) list.push(k)
+  }
+  return list
+}
+
 /** Solid things close to a road, sorted into squares for quick lookup. */
 export class Solids {
   private readonly grid = new Map<number, number[]>()
@@ -187,7 +198,7 @@ export class Solids {
     const add = (s: Scatter, radius: (scale: number) => number) => {
       for (let k = 0; k < s.count; k++) {
         const r = radius(s.scale[k])
-        if (r < 0.2 || land.toRoad(s.x[k], s.z[k]) > 60) continue
+        if (r < 0.2 || !inReach(land, s.x[k], s.z[k])) continue
         this.add(s.x[k], s.z[k], r)
       }
     }

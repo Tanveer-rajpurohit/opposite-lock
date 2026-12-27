@@ -21,7 +21,7 @@ import {
 import { LIGHT, NOISE, SHADOW, SKY } from '../render/glsl'
 import { U } from '../render/uniforms'
 import { type Land, SIZE } from '../sim/land'
-import type { Scatter, Things } from '../sim/scatter'
+import { type Scatter, shown, type Things } from '../sim/scatter'
 import type { Look } from './looks'
 import { basalt, boulder, broadleaf, leafPicture, pine, tuft } from './plants'
 import { HEIGHT, HILLSHADE } from './terrain'
@@ -276,11 +276,10 @@ class Crowd {
   private readonly y: Float32Array
   private static readonly B = 48
 
-  constructor(s: Scatter, y: Float32Array, share: number) {
+  constructor(s: Scatter, y: Float32Array, list: readonly number[]) {
     this.s = s
     this.y = y
-    for (let k = 0; k < s.count; k++) {
-      if (s.mix[k] > share) continue
+    for (const k of list) {
       const key = Crowd.key(s.x[k], s.z[k])
       if (!this.buckets.has(key)) this.buckets.set(key, [])
       this.buckets.get(key)!.push(k)
@@ -384,7 +383,8 @@ export class Nature {
           ? basalt(21 + k, near)
           : broadleaf(31 + k, near, kind === 'shrub')
     const treeY = heights(things.tree, 0.1)
-    const trees = new Crowd(things.tree, treeY, share)
+    const treeList = shown(land, things.tree, share)
+    const trees = new Crowd(things.tree, treeY, treeList)
     const nearFar = kind === 'pine' ? 46 : 42
     const midFar = 205
     this.level(
@@ -412,7 +412,7 @@ export class Nature {
       renderer,
       things.tree,
       treeY,
-      share,
+      treeList,
       [0, 1, 2].map((k) => shape(k, true)),
       midFar,
       paint('tree'),
@@ -420,7 +420,7 @@ export class Nature {
 
     // --- Stones ---
     const sharp = kind === 'pine' || kind === 'broadleaf' ? 0.55 : 0.95
-    const rocks = new Crowd(things.rock, heights(things.rock, 0.18), 1)
+    const rocks = new Crowd(things.rock, heights(things.rock, 0.18), shown(land, things.rock, 1))
     this.level(
       rocks,
       [0, 1, 2].map((k) => boulder(51 + k, 14, sharp)),
@@ -444,7 +444,8 @@ export class Nature {
     // --- Grass ---
     const grass = things.tuft
     const tall: Scatter = { ...grass, scale: grass.scale.map((s) => s * look.tuft.height * 1.5) }
-    const tufts = new Crowd(tall, heights(grass, 0), share)
+    const thin = [...grass.mix.keys()].filter((k) => grass.mix[k] <= share)
+    const tufts = new Crowd(tall, heights(grass, 0), thin)
     this.level(
       tufts,
       [0, 1, 2].map((k) => tuft(71 + k)),
@@ -524,7 +525,7 @@ export class Nature {
     renderer: WebGLRenderer,
     s: Scatter,
     y: Float32Array,
-    share: number,
+    list: readonly number[],
     shapes: BufferGeometry[],
     near: number,
     paint: Record<string, { value: unknown }>,
@@ -576,24 +577,24 @@ export class Nature {
       })
       this.trash.push(material)
       const lists: number[][] = Array.from({ length: chunks * chunks }, () => [])
-      for (let k = v; k < s.count; k += SHAPES) {
-        if (s.mix[k] > share) continue
+      for (const k of list) {
+        if (k % SHAPES !== v) continue
         const cx = Math.floor((s.x[k] + SIZE / 2) / CHUNK)
         const cz = Math.floor((s.z[k] + SIZE / 2) / CHUNK)
         lists[cz * chunks + cx]?.push(k)
       }
-      lists.forEach((list, c) => {
-        if (!list.length) return
-        const l = instanced(quad, list.length, false)
+      lists.forEach((mine, c) => {
+        if (!mine.length) return
+        const l = instanced(quad, mine.length, false)
         let lo = 1e9
         let hi = -1e9
-        list.forEach((k, n) => {
+        mine.forEach((k, n) => {
           l.place.setXYZW(n, s.x[k], y[k], s.z[k], s.scale[k])
           l.more.setXY(n, s.turn[k], s.mix[k])
           lo = Math.min(lo, y[k])
           hi = Math.max(hi, y[k] + 16)
         })
-        l.geometry.instanceCount = list.length
+        l.geometry.instanceCount = mine.length
         const mid = new Vector3(
           ((c % chunks) + 0.5) * CHUNK - SIZE / 2,
           (lo + hi) / 2,
