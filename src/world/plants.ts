@@ -236,15 +236,15 @@ export function broadleaf(seed: number, near: boolean, low: boolean) {
 export function basalt(seed: number, near: boolean) {
   const s = new Shape()
   const rand = rng(seed)
-  const R = near ? 3 : 2
+  const R = near ? 5 : 3
   for (let q = -R; q <= R; q++) {
     for (let r = Math.max(-R, -q - R); r <= Math.min(R, -q + R); r++) {
       const d = Math.hypot(q + r / 2, r * 0.866)
       if (rand() < d * 0.12) continue
-      const size = near ? 0.46 : 0.66
+      const size = near ? 0.31 : 0.5
       const x = (q + r / 2) * size * 1.72
       const z = r * size * 1.49
-      const h = Math.max(0.3, 3 - d * 0.62 + (rand() - 0.5) * 1.9)
+      const h = Math.max(0.3, (3.4 - d * (near ? 0.5 : 0.8)) * (0.55 + rand() * 0.6))
       const lean = V(x * 0.1 + h * 0.12, h, z * 0.1)
       const base = V(x, -1, z)
       const a: number[] = []
