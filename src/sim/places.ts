@@ -32,7 +32,7 @@ export const PLACES: Record<MapId, Place> = {
     crests: 0.85,
     grade: 0.13,
     road: { grip: 0.86, drag: 0.012 },
-    rough: { grip: 0.62, drag: 0.3 },
+    rough: { grip: 0.72, drag: 0.3 },
     routes: [
       {
         id: 'valley',
@@ -120,7 +120,7 @@ export const PLACES: Record<MapId, Place> = {
     crests: 0.7,
     grade: 0.12,
     road: { grip: 1.02, drag: 0.004 },
-    rough: { grip: 0.66, drag: 0.24 },
+    rough: { grip: 0.8, drag: 0.24 },
     routes: [
       {
         id: 'lakeside',
@@ -204,12 +204,13 @@ export const PLACES: Record<MapId, Place> = {
     crests: 1.15,
     grade: 0.13,
     road: { grip: 0.94, drag: 0.008 },
-    rough: { grip: 0.7, drag: 0.17 },
+    rough: { grip: 0.78, drag: 0.17 },
     routes: [
       {
         id: 'canyon',
         name: 'Canyon floor',
         line: 'Flat out between red walls.',
+        crests: 0.6,
         half: 5.8,
         points: [
           [-520, -1520],
@@ -289,7 +290,7 @@ export const PLACES: Record<MapId, Place> = {
     crests: 0.8,
     grade: 0.14,
     road: { grip: 0.95, drag: 0.009 },
-    rough: { grip: 0.7, drag: 0.22 },
+    rough: { grip: 0.78, drag: 0.22 },
     routes: [
       {
         id: 'coast',

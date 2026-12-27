@@ -6,6 +6,8 @@ export interface RouteDef {
   line: string
   /** Half the width of the road in metres */
   half: number
+  /** Size of crests and jumps, if not the map's own */
+  crests?: number
   points: readonly (readonly [number, number])[]
 }
 /** Metres between samples along the road */

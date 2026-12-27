@@ -100,7 +100,7 @@ export class Land {
       const crest =
         this.noise(s / 58, r.def.half * 7.7) * 1.5 + this.noise(s / 23, 40 + r.def.half) * 0.35
       const calm = smoothstep(90, 200, s) * smoothstep(0, 220, r.length - s)
-      r.y[i] = lerp(smooth[i], fine[i], 0.25) + crest * this.def.crests * calm
+      r.y[i] = lerp(smooth[i], fine[i], 0.25) + crest * (r.def.crests ?? this.def.crests) * calm
       r.y[i] = Math.max(r.y[i], this.water + 1.1)
     }
     const most = this.def.grade * STEP
