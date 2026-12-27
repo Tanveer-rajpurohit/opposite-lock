@@ -3,6 +3,8 @@
 A photoreal rally game in your browser. Four places, eight roads, four cars, three rivals who want
 the same corner as you.
 
+**[Play it now](https://opposite-lock-weld.vercel.app/)**, nothing to install.
+
 ![An orange rally car on a snow road at sunrise, a yellow car alongside](docs/whitepine.jpg)
 
 "Opposite lock" is steering against a slide. You will be doing it all race.
@@ -36,7 +38,8 @@ Pick one by its door number. The other three race you.
 
 ## Play
 
-You need Node 22, [pnpm](https://pnpm.io) and a browser with WebGL2. It was tested in Chrome on
+The quickest way is the [live game](https://opposite-lock-weld.vercel.app/). To run it yourself, you
+need Node 22, [pnpm](https://pnpm.io) and a browser with WebGL2. It was tested in Chrome on
 Windows.
 
 ```bash
@@ -101,12 +104,12 @@ Graphics card time per frame at 1920x1080 on High, on a laptop RTX 2050, measure
 | Redstone | 7.5 ms | 7.9 ms |
 | Blacksand | 8.0 ms | 8.3 ms |
 
-Picture quality drops by itself on slower machines. Trees and rocks close enough to hit are always drawn.
+The whole game is a download of about 1.1 MB. Picture quality drops by itself on slower machines. Trees and rocks close enough to hit are always drawn.
 
 ## Work on it
 
 ```bash
-pnpm test        # 83 unit tests, including full races
+pnpm test        # 92 unit tests, including full races
 pnpm e2e         # builds, then plays the game in Chrome
 pnpm lint
 pnpm build
@@ -131,4 +134,4 @@ blender -b --factory-startup -P blender/build_cars.py -- . --preview
 ## Credits
 
 [three.js](https://threejs.org) (MIT). [Barlow](https://github.com/jpt/barlow) by Jeremy Tribby (SIL
-Open Font License, copy in `public/fonts`). The cars are original designs and stand for no real maker.
+Open Font License, copy in `src/fonts`). The cars are original designs and stand for no real maker.
