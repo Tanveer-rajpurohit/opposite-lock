@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { N } from '../../src/sim/land'
+import { Land, N } from '../../src/sim/land'
 import { MAP_IDS } from '../../src/sim/places'
 import { STEP } from '../../src/sim/route'
 import { world } from './help'
@@ -11,7 +11,8 @@ describe.each(MAP_IDS)('%s', (map) => {
       if (!Number.isFinite(land.heights[k])) throw Error(`cell ${k}`)
   })
   it('builds the same land every time', () => {
-    expect(land.height(12.5, 80.25)).toBeCloseTo(land.height(12.5, 80.25), 9)
+    const again = Land.now(place).heights
+    for (let k = 0; k < N * N; k += 97) if (again[k] !== land.heights[k]) throw Error(`cell ${k}`)
   })
   it.each([0, 1])('road %i can be driven', (k) => {
     const r = land.routes[k]
