@@ -35,6 +35,24 @@ test('changing your mind while a place is being built ends on the last choice', 
   await expect(page.getByText('Coast run')).toBeVisible()
 })
 
+test('an older request that wakes up late cannot cancel the newer one', async ({ page }) => {
+  await open(page)
+  // Make the first request sleep longer than the second.
+  await page.evaluate(() => {
+    const real = window.setTimeout
+    let first = true
+    window.setTimeout = ((f: TimerHandler, ms?: number) => {
+      const late = first && ms === 16
+      if (late) first = false
+      return real(f, late ? 900 : ms)
+    }) as typeof setTimeout
+  })
+  await page.getByText('Redstone').click()
+  await page.getByText('Blacksand').click()
+  await ready(page)
+  expect(await page.evaluate(() => window.game.race!.route.def.id)).toBe('coast')
+})
+
 for (const map of MAP_IDS) {
   test(`G4: both roads of ${map} load and can be driven`, async ({ page }) => {
     await open(page, { map })

@@ -128,6 +128,8 @@ export class Menu {
       while (!game.dark) await new Promise((r) => setTimeout(r, 16))
       box.hidden = false
     }
+    // Waiting may have let a newer choice in. An old request must not cancel that one.
+    if (game.save.map !== wanted) return
     const done = await game.loadMap(wanted, bar)
     // Another place was picked while this one was being built.
     if (!done || game.save.map !== wanted) return
