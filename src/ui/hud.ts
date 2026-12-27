@@ -1,5 +1,5 @@
 import type { Game } from '../game'
-import { formatTime } from '../sim/race'
+import { formatTime, type Race } from '../sim/race'
 import { type Trace, trace } from './trace'
 
 const $ = (id: string) => document.getElementById(id)!
@@ -19,6 +19,7 @@ export class Hud {
   private readonly bars: HTMLElement[] = []
   private readonly dots: SVGCircleElement[] = []
   private line: Trace | null = null
+  private of: Race | null = null
   private count = ''
   private note = 0
   private lastPlace = 0
@@ -37,9 +38,10 @@ export class Hud {
   }
 
   /** A new race is on the line. */
-  begin() {
+  private begin() {
     const { race, save } = this.game
     if (!race) return
+    this.of = race
     const w = 96
     const h = 200
     this.line = trace(race.route, w, h)
@@ -60,7 +62,6 @@ export class Hud {
     this.lastPlace = race.player.place
     this.note = 0
     this.noteText = ''
-    this.text('unit', save.settings.units)
     const best = save.best[`${save.map}/${race.route.def.id}`]
     this.text('best', best ? `Best ${formatTime(best.time)}` : '')
     this.show('')
@@ -81,12 +82,14 @@ export class Hud {
   update(dt: number) {
     const { race, save, phase } = this.game
     if (!race) return
+    if (race !== this.of && phase !== 'menu') this.begin()
     const me = race.player
     if (phase === 'grid')
       this.show(race.clock > -3 && race.clock < 0 ? String(Math.ceil(-race.clock)) : '')
     else if (phase === 'race') this.show(race.clock < 0.9 ? 'Go' : '')
     else if (phase !== 'paused') this.show('')
 
+    this.text('unit', save.settings.units)
     this.text('place', `P${me.place}`)
     this.text('speed', String(speedIn(me.car.speed, save.settings.units)))
     this.text('clock', formatTime(Math.max(0, me.time || race.clock)))
@@ -116,7 +119,9 @@ export class Hud {
       me.car.speed < 1.5 &&
       Math.abs(me.car.spot.side) > race.route.half
     ) {
-      say = this.game.input.usingTouch ? '' : 'Press R to get back on the road'
+      say = this.game.input.usingTouch
+        ? 'Pause to get back on the road'
+        : 'Press R to get back on the road'
     }
     this.text('note', say)
   }
