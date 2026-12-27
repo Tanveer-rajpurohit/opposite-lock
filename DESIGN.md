@@ -7,7 +7,7 @@ everything the player chooses is on one opaque page next to it.
   their real shape, cars are chosen by the number panel on their doors, and results read as a time card.
 - **While driving** the page is gone. What is left is the reel's readout: place, twelve rev lights
   (six white, three amber, three red), speed. A small route trace shows where all four cars are.
-- **Type:** Barlow (SIL OFL, in `public/fonts`). It was drawn from Californian number plates and
+- **Type:** Barlow (SIL OFL, in `src/fonts`). It was drawn from Californian number plates and
   highway signs, and the same face is painted on the cars, gates and bend boards.
 - **Scale:** 14, 18, 24, 32, 56, 120 px, about 1.333, because the page is dense. 4 px spacing grid.
 - **Colour:** page `#eef0f1`, ink `#15171b`, soft ink `#555c66`, line `#cdd2d6`. One accent, taken

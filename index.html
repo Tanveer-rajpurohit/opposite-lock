@@ -7,7 +7,13 @@
     <meta name="description" content="A rally game in your browser. Four places, eight roads, three rivals." />
     <meta name="theme-color" content="#15171b" />
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="preload" href="./fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/fonts/barlow-600.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/src/fonts/barlow-700.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Fetched while the graphics card wakes up, instead of after -->
+    <link rel="preload" href="/src/car/models/hatch.car" as="fetch" crossorigin />
+    <link rel="preload" href="/src/car/models/coupe.car" as="fetch" crossorigin />
+    <link rel="preload" href="/src/car/models/mid.car" as="fetch" crossorigin />
+    <link rel="preload" href="/src/car/models/saloon.car" as="fetch" crossorigin />
   </head>
   <body>
     <canvas id="view" aria-hidden="true"></canvas>

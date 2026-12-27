@@ -21,7 +21,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 ROOT = Path(args[0]).resolve()
 PREVIEW = "--preview" in args
 ONLY = next((a.split("=")[1] for a in args if a.startswith("--only=")), None)
-OUT = ROOT / "public" / "models"
+OUT = ROOT / "src" / "car" / "models"
 
 PAINT, TRIM, GLASS, RED, WHITE, AMBER, METAL, TYRE, RIM, DECAL, DARK, FLAP, DISC, SEAL, SECOND = range(15)
 FRONT, REAR, TRACK, WHEEL_R = 1.27, -1.23, .78, .33
@@ -992,10 +992,31 @@ LOOK = {PAINT: None, TRIM: (.02, .02, .022, .5, 0), GLASS: (.008, .01, .012, .04
 
 
 def pack(objs, path):
-    """Small binary: per mesh a header, then positions (16 bit), normals (8 bit), material, shade and picture spot."""
+    """Zipped binary: per mesh a header, then positions (16 bit), normals (8 bit), material, shade and
+    picture spot. Each kind of number is stored on its own as differences, which zips far smaller.
+    src/car/unpack.ts reads it back."""
+    import gzip
     import struct
+
+    def wide(a):
+        """16-bit differences, small ones near zero either way; low bytes first, then high bytes."""
+        last, low, high = 0, bytearray(), bytearray()
+        for v in a:
+            d = ((v - last + 32768) & 65535) - 32768
+            last = v
+            z = d << 1 if d >= 0 else (-d << 1) - 1
+            low.append(z & 255)
+            high.append(z >> 8)
+        return bytes(low + high)
+
+    def narrow(a):
+        last, out = 0, bytearray()
+        for v in a:
+            out.append((v - last) & 255)
+            last = v
+        return bytes(out)
     from array import array
-    blob = b"OLK1" + struct.pack("<I", len(objs))
+    blob = b"OLK2" + struct.pack("<I", len(objs))
     for o in objs:
         me = o.data
         me.calc_loop_triangles()
@@ -1029,12 +1050,15 @@ def pack(objs, path):
                 idx.append(seen[key])
         if len(seen) > 65535:
             raise SystemExit(f"{o.name}: too many corners ({len(seen)})")
-        if len(idx) % 2:
-            idx.append(0)
         blob += struct.pack("<II4f", len(seen), len(me.loop_triangles) * 3, *base, size)
-        for a in (pos, rest, extra, idx):
-            blob += a.tobytes()
-    path.write_bytes(blob)
+        for c in range(3):
+            blob += wide(pos[c::4])
+        for c in range(3):
+            blob += narrow(rest[c::4])
+        for c in range(4):
+            blob += narrow(extra[c::4])
+        blob += wide(idx)
+    path.write_bytes(gzip.compress(blob, 9, mtime=0))
 
 
 def preview(name, body, whl, paint):

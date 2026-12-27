@@ -20,6 +20,11 @@ import { U } from '../render/uniforms'
 import { type Car, type CarId, RIDE, SAG, WHEEL_R, WHEELS } from '../sim/car'
 import type { Look } from '../world/looks'
 import { HEIGHT, HILLSHADE } from '../world/terrain'
+import coupe from './models/coupe.car?url'
+import hatch from './models/hatch.car?url'
+import mid from './models/mid.car?url'
+import saloon from './models/saloon.car?url'
+import { type Packed, unpack, unzip } from './unpack'
 
 export interface Design {
   number: string
@@ -214,41 +219,26 @@ export interface CarModel {
   wheel: BufferGeometry
 }
 
-/** Reads the packed files written by blender/build_cars.py. */
+const FILES: Record<CarId, string> = { hatch, coupe, mid, saloon }
+
+function shape(p: Packed) {
+  const pos = new Float32Array(p.position.length)
+  for (let k = 0; k < pos.length; k++) pos[k] = (p.position[k] / 65535) * p.size + p.base[k % 3]
+  const g = new BufferGeometry()
+  g.setAttribute('position', new BufferAttribute(pos, 3))
+  g.setAttribute('normal', new BufferAttribute(p.normal, 4, true))
+  g.setAttribute('extra', new BufferAttribute(p.extra, 4))
+  g.setIndex(new BufferAttribute(p.index, 1))
+  g.computeBoundingSphere()
+  return g
+}
+
+/** Loads one car made by blender/build_cars.py. */
 export async function loadCar(id: CarId): Promise<CarModel> {
-  const res = await fetch(`${import.meta.env.BASE_URL}models/${id}.car`)
-  if (!res.ok) throw new Error(`Car ${id} could not be loaded (${res.status})`)
-  const raw = await res.arrayBuffer()
-  const view = new DataView(raw)
-  if (view.getUint32(0, false) !== 0x4f4c4b31) throw new Error(`Car ${id} is damaged`)
-  let at = 8
-  const next = () => {
-    const n = view.getUint32(at, true)
-    const m = view.getUint32(at + 4, true)
-    const base = [0, 1, 2].map((k) => view.getFloat32(at + 8 + k * 4, true))
-    const size = view.getFloat32(at + 20, true)
-    at += 24
-    const packed = new Uint16Array(raw.slice(at, at + n * 8))
-    at += n * 8
-    const nor = new Int8Array(raw.slice(at, at + n * 4))
-    at += n * 4
-    const extra = new Uint8Array(raw.slice(at, at + n * 4))
-    at += n * 4
-    const index = new Uint16Array(raw.slice(at, at + m * 2))
-    at += (m + (m % 2)) * 2
-    const pos = new Float32Array(n * 3)
-    for (let k = 0; k < n; k++) {
-      for (let c = 0; c < 3; c++) pos[k * 3 + c] = (packed[k * 4 + c] / 65535) * size + base[c]
-    }
-    const g = new BufferGeometry()
-    g.setAttribute('position', new BufferAttribute(pos, 3))
-    g.setAttribute('normal', new BufferAttribute(nor, 4, true))
-    g.setAttribute('extra', new BufferAttribute(extra, 4))
-    g.setIndex(new BufferAttribute(index, 1))
-    g.computeBoundingSphere()
-    return g
-  }
-  return { body: next(), wheel: next() }
+  const res = await fetch(FILES[id])
+  if (!res.ok || !res.body) throw new Error(`Car ${id} could not be loaded (${res.status})`)
+  const [body, wheel] = unpack(await unzip(res.body))
+  return { body: shape(body), wheel: shape(wheel) }
 }
 
 /** Number panel, plate and windscreen strip, drawn once per car. */
